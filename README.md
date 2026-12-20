@@ -29,6 +29,12 @@ die das Handy per Bluetooth an der Tür erkennen:
 | Türkontakt (z. B. Aqara über Zigbee) | Pflicht für die Automatik |
 | optional Türspion/Kamera mit Bewegungsmelder | für das Aufsperren bei Heimkehr |
 
+![Aufbau auf dem Steckbrett](bilder/aufbau-breadboard.jpg)
+
+*Aufbau auf dem Steckbrett: oben der ESP32-C3, darunter die beiden PC817 mit Vorwiderständen,
+unten die ausgebaute Fernbedienungs-Platine (Knopfzelle entfernt). Auf dem Foto fehlt noch die
+Drahtantenne. Sie kam später dazu (31 mm, senkrecht nach oben, siehe Erkenntnis 4).*
+
 ### Verdrahtung
 
 ```
@@ -59,7 +65,11 @@ Kontakt welcher ist, und den Optokoppler-Emitter an die Masseseite.
    - `output_power` zu senken machte es schlimmer: Der ESP war danach ganz offline.
    - Die Lösung ist ein **31 mm Draht** (z. B. AWG22, isoliert) an das **Ende des Antennenchips, das zur Leiterbahn vom ESP-Chip führt**
      (beim gängigen Board die Seite von Pin 0), senkrecht weg vom Board.
+   - Lötpunkt siehe Skizze unten.
    - Ergebnis: WLAN von −80 auf ca. −60 dBm, Handy auf 20 cm Abstand von −75 auf −51 dBm.
+
+   ![Lötpunkt der Drahtantenne](bilder/antenne-loetpunkt.svg)
+
 5. **Handy-Erkennung per iBeacon:**
    - Sender ist die HA-Companion-App (Einstellungen → Companion-App → Sensoren → *BLE Transmitter*).
    - Sendeleistung **Hoch**, Modus **Ausgewogen**. Mit „Ultra low“ ist das Handy schon 20 cm neben dem ESP kaum zu sehen.

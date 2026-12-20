@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 460" font-family="sans-serif">
+  <rect width="520" height="460" fill="#fff"/>
+  <!-- Board (Draufsicht, USB oben) -->
+  <rect x="60" y="40" width="240" height="300" rx="10" fill="#1d1d1d"/>
+  <rect x="135" y="20" width="90" height="45" rx="8" fill="#bbb"/>
+  <text x="180" y="47" font-size="13" text-anchor="middle">USB-C</text>
+  <rect x="140" y="140" width="80" height="80" fill="#333" transform="rotate(45 180 180)"/>
+  <text x="180" y="185" font-size="12" fill="#ccc" text-anchor="middle">ESP32-C3</text>
+  <!-- Pin-Beschriftungen unten -->
+  <circle cx="80" cy="315" r="9" fill="#d9b44a"/><text x="80" y="300" font-size="13" fill="#fff" text-anchor="middle">21</text>
+  <circle cx="280" cy="315" r="9" fill="#d9b44a"/><text x="280" y="300" font-size="13" fill="#fff" text-anchor="middle">0</text>
+  <!-- Keramik-Antenne -->
+  <rect x="110" y="305" width="130" height="28" fill="#c0392b"/>
+  <rect x="110" y="305" width="18" height="28" fill="#ccc"/>
+  <rect x="222" y="305" width="18" height="28" fill="#ccc"/>
+  <text x="175" y="324" font-size="13" fill="#fff" text-anchor="middle">C3</text>
+  <!-- Leiterbahn vom Chip -->
+  <path d="M205 230 L231 300" stroke="#e6a700" stroke-width="3"/>
+  <text x="250" y="262" font-size="12" fill="#e6a700">Leiterbahn vom Chip</text>
+  <!-- falsche Seite -->
+  <path d="M108 342 l22 22 M130 342 l-22 22" stroke="#d00" stroke-width="4"/>
+  <text x="40" y="390" font-size="15" fill="#d00">links: NICHT</text>
+  <!-- richtiger Punkt + Draht -->
+  <circle cx="231" cy="319" r="16" fill="none" stroke="#0a0" stroke-width="4"/>
+  <path d="M231 335 L231 450" stroke="#0a0" stroke-width="4" stroke-dasharray="10 6"/>
+  <text x="250" y="380" font-size="15" fill="#0a0" font-weight="bold">HIER löten:</text>
+  <text x="250" y="400" font-size="14" fill="#0a0">Ende des Antennenchips</text>
+  <text x="250" y="418" font-size="14" fill="#0a0">mit der Leiterbahn (Seite Pin 0)</text>
+  <text x="250" y="440" font-size="14">Draht 31 mm, gerade weg vom Board</text>
+  <text x="330" y="80" font-size="13">Draufsicht (Bauteilseite)</text>
+  <text x="330" y="100" font-size="12" fill="#666">Lage je nach Board-Version prüfen:</text>
+  <text x="330" y="116" font-size="12" fill="#666">immer das Ende mit der Leiterbahn</text>
+</svg>
