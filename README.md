@@ -32,7 +32,8 @@ die das Handy per Bluetooth an der Tür erkennen:
 ![Aufbau auf dem Steckbrett](bilder/aufbau-breadboard.jpg)
 
 *Aufbau auf dem Steckbrett: oben der ESP32-C3, darunter die beiden PC817 mit Vorwiderständen,
-unten die ausgebaute Fernbedienungs-Platine (Knopfzelle entfernt). Auf dem Foto fehlt noch die
+unten die ausgebaute Fernbedienungs-Platine (Knopfzelle entfernt). Die Kabel zu den LEDs haben
+die Farbe der LED: das rote Kabel geht zur linken, roten LED (GPIO0), das grüne zur rechten, grünen LED (GPIO1). Auf dem Foto fehlt noch die
 Drahtantenne. Sie kam später dazu (31 mm, senkrecht nach oben, siehe Erkenntnis 4).*
 
 ### Verdrahtung
