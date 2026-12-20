@@ -1,0 +1,256 @@
+# ABUS CFA3100 über umgebaute Fernbedienung CFF3100
+# GPIO3 -> PC817 -> Taster Verriegeln, GPIO4 -> PC817 -> Taster Entriegeln
+# Fernbedienung wird mit 3V3 vom ESP versorgt (Knopfzelle entfernt)
+# GPIO0 -> rote LED (Kathodenseite, Ruhe ~2 V, an ~0 V), GPIO1 -> grüne LED (dto.)
+esphome:
+  name: tuerschloss
+  friendly_name: Türschloss
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret tuerschloss_api_key
+
+ota:
+  - platform: esphome
+    password: !secret tuerschloss_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Tuerschloss Fallback"
+
+captive_portal:
+
+output:
+  - platform: gpio
+    id: taste_verriegeln
+    pin: GPIO3
+  - platform: gpio
+    id: taste_entriegeln
+    pin: GPIO4
+
+number:
+  - platform: template
+    name: "Tastendruck Dauer"
+    id: druckdauer
+    entity_category: config
+    unit_of_measurement: ms
+    min_value: 100
+    max_value: 2000
+    step: 50
+    initial_value: 200   # lange Drücke (>=500 ms) ignoriert die Fernbedienung beim Entriegeln!
+    restore_value: true
+    optimistic: true
+
+globals:
+  - {id: rot_gesehen, type: bool, initial_value: 'false'}
+  - {id: gruen_gesehen, type: bool, initial_value: 'false'}
+  - id: letzte_meldung
+    type: uint32_t
+    initial_value: '0'
+  - id: rot_min
+    type: float
+    initial_value: '9'
+  - id: gruen_min
+    type: float
+    initial_value: '9'
+  - id: zustand
+    type: int
+    restore_value: true
+    initial_value: '0'   # 0 = unbekannt, 1 = verriegelt, 2 = entriegelt
+
+sensor:
+  - platform: wifi_signal
+    name: "WLAN-Signal"
+    update_interval: 30s
+    entity_category: diagnostic
+  - platform: ble_rssi
+    ibeacon_uuid: "UUID-HANDY-1"   # Companion-App → BLE Transmitter → UUID
+    ibeacon_major: 100   # Werte aus der App übernehmen
+    ibeacon_minor: 40004 # dto.
+    name: "Handy Person 1"
+    icon: mdi:cellphone-key
+    filters:
+      # stärkster Wert der letzten 3 SEKUNDEN (zeitbasiert – ein Fenster über N Werte hielt
+      # bei seltenen Paketen alte starke Werte minutenlang fest), höchstens 1 Wert/s
+      - lambda: |-
+          static float wert[10]; static uint32_t zeit[10]; static int i = 0;
+          wert[i] = x; zeit[i] = millis(); i = (i + 1) % 10;
+          float m = -200;
+          for (int k = 0; k < 10; k++)
+            if (zeit[k] != 0 && millis() - zeit[k] < 3000 && wert[k] > m) m = wert[k];
+          return m;
+      - throttle: 1s
+      - timeout:
+          timeout: 5s
+          value: -100
+  - platform: ble_rssi
+    ibeacon_uuid: "UUID-HANDY-2"
+    ibeacon_major: 100   # Werte aus der App übernehmen
+    ibeacon_minor: 40004 # dto.
+    name: "Handy Person 2"
+    icon: mdi:cellphone-key
+    filters:
+      # stärkster Wert der letzten 3 SEKUNDEN (zeitbasiert – ein Fenster über N Werte hielt
+      # bei seltenen Paketen alte starke Werte minutenlang fest), höchstens 1 Wert/s
+      - lambda: |-
+          static float wert[10]; static uint32_t zeit[10]; static int i = 0;
+          wert[i] = x; zeit[i] = millis(); i = (i + 1) % 10;
+          float m = -200;
+          for (int k = 0; k < 10; k++)
+            if (zeit[k] != 0 && millis() - zeit[k] < 3000 && wert[k] > m) m = wert[k];
+          return m;
+      - throttle: 1s
+      - timeout:
+          timeout: 5s
+          value: -100
+  - platform: adc
+    pin: GPIO0
+    id: rot_roh
+    attenuation: 12db
+    update_interval: 20ms
+    internal: true
+    on_value:
+      - lambda: 'if (x < id(rot_min)) id(rot_min) = x;'
+  - platform: adc
+    pin: GPIO1
+    id: gruen_roh
+    attenuation: 12db
+    update_interval: 20ms
+    internal: true
+    on_value:
+      - lambda: 'if (x < id(gruen_min)) id(gruen_min) = x;'
+  - platform: template
+    name: "LED rot Spannung"
+    lambda: 'float m = id(rot_min); id(rot_min) = 9; return m;'
+    unit_of_measurement: V
+    accuracy_decimals: 2
+    update_interval: 1s
+    entity_category: diagnostic
+  - platform: template
+    name: "LED grün Spannung"
+    lambda: 'float m = id(gruen_min); id(gruen_min) = 9; return m;'
+    unit_of_measurement: V
+    accuracy_decimals: 2
+    update_interval: 1s
+    entity_category: diagnostic
+
+binary_sensor:
+  - platform: template
+    name: "LED rot"
+    id: led_rot
+    lambda: 'return id(rot_roh).state < 1.65;  // beim Grün-Blitz sinkt rot bis ~1.82 V mit ab, echtes Rot ~1.1–1.5 V'
+    filters:
+      - delayed_off: 1s
+    on_press:
+      - lambda: |-
+          // nur die erste LED innerhalb von 8 s zählt (danach blinkt die Fernbedienung rot/grün im Wechsel)
+          id(rot_gesehen) = true;
+          id(led_auswerten).execute();
+  - platform: template
+    name: "LED grün"
+    id: led_gruen
+    lambda: 'return id(gruen_roh).state < 1.0;'
+    filters:
+      - delayed_off: 1s
+    on_press:
+      - lambda: |-
+          // nur die erste LED innerhalb von 8 s zählt (danach blinkt die Fernbedienung rot/grün im Wechsel)
+          id(gruen_gesehen) = true;
+          id(led_auswerten).execute();
+
+script:
+  # Beim Grün-Blitz sinkt die rote LED-Spannung kurz mit ab → 400 ms sammeln, grün gewinnt.
+  # Danach 8 s Sperre, damit rot-grünes Fehlerblinken den Zustand nicht umwirft.
+  - id: led_auswerten
+    mode: single
+    then:
+      - delay: 400ms
+      - lambda: |-
+          if (millis() - id(letzte_meldung) >= 8000) {
+            id(letzte_meldung) = millis();
+            if (id(gruen_gesehen)) { id(zustand) = 1; id(schloss).publish_state(lock::LOCK_STATE_LOCKED); }
+            else if (id(rot_gesehen)) { id(zustand) = 2; id(schloss).publish_state(lock::LOCK_STATE_UNLOCKED); }
+          }
+          id(rot_gesehen) = false; id(gruen_gesehen) = false;
+  - id: druecken_verriegeln
+    mode: single
+    then:
+      - output.turn_on: taste_verriegeln
+      - delay: !lambda return id(druckdauer).state;
+      - output.turn_off: taste_verriegeln
+  - id: druecken_entriegeln
+    mode: single
+    then:
+      - output.turn_on: taste_entriegeln
+      - delay: !lambda return id(druckdauer).state;
+      - output.turn_off: taste_entriegeln
+  - id: druecken_status
+    mode: single
+    then:
+      - output.turn_on: taste_verriegeln
+      - output.turn_on: taste_entriegeln
+      - delay: !lambda return id(druckdauer).state;
+      - output.turn_off: taste_verriegeln
+      - output.turn_off: taste_entriegeln
+
+button:
+  - platform: template
+    name: "Verriegeln"
+    icon: mdi:lock
+    on_press:
+      - script.execute: druecken_verriegeln
+  - platform: template
+    name: "Entriegeln (öffnet Tür)"
+    icon: mdi:lock-open-variant
+    on_press:
+      - script.execute: druecken_entriegeln
+  - platform: template
+    name: "Status abfragen"
+    icon: mdi:help-circle
+    on_press:
+      - script.execute: druecken_status
+
+lock:
+  - platform: template
+    name: "Türschloss"
+    id: schloss
+    lambda: |-
+      if (id(zustand) == 1) return lock::LOCK_STATE_LOCKED;
+      if (id(zustand) == 2) return lock::LOCK_STATE_UNLOCKED;
+      return {};
+    lock_action:
+      - script.execute: druecken_verriegeln
+    unlock_action:
+      - script.execute: druecken_entriegeln
+
+# Handy-Erkennung an der Tür: HA-Companion-App "BLE Transmitter" (iBeacon) beider Handys
+esp32_ble_tracker:
+  id: ble_scanner
+  scan_parameters:
+    active: false
+    interval: 300ms    # 50 % Funkzeit für BLE (WLAN dank Drahtantenne gut) – weniger Funklöcher
+    window: 150ms
+
+
+switch:
+  - platform: template
+    name: "Handy-Erkennung (BLE-Scan)"
+    id: ble_scan_schalter
+    icon: mdi:bluetooth-audio
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - esp32_ble_tracker.start_scan:
+          continuous: true
+    turn_off_action:
+      - esp32_ble_tracker.stop_scan:

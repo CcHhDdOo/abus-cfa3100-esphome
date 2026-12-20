@@ -1,0 +1,35 @@
+# In configuration.yaml einfügen (oder in vorhandene Abschnitte übernehmen)
+automation schloss: !include automationen-schloss.yaml
+
+input_boolean:
+  auto_zusperren:
+    name: Auto-Zusperren
+    icon: mdi:lock-clock
+  auto_aufsperren:
+    name: Auto-Aufsperren
+    icon: mdi:lock-open-variant-outline
+
+input_number:
+  # Handy fällt unter diesen Wert (8 s lang) → man geht weg → sofort zusperren
+  schloss_weggeh_schwelle:
+    name: Zusperren beim Weggehen Signal-Schwelle
+    min: -100
+    max: -60
+    step: 1
+    initial: -89
+    unit_of_measurement: dBm
+    icon: mdi:walk
+  # Handy mindestens so stark → steht an der Tür → aufsperren (Heimkehr / Umkehren)
+  schloss_handy_schwelle:
+    name: Auto-Aufsperren Handy-Signal-Schwelle
+    min: -100
+    max: -40
+    step: 1
+    initial: -87
+    unit_of_measurement: dBm
+
+input_text:
+  # wer zuletzt weggegangen ist (person_1 / person_2 / -), für "etwas vergessen, umkehren"
+  schloss_weggegangen:
+    name: Türschloss zuletzt weggegangen
+    initial: '-'

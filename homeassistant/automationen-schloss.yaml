@@ -1,0 +1,269 @@
+# Türschloss-Automatik – Vorlage. Platzhalter in GROSSBUCHSTABEN ersetzen.
+# ABUS CFA3100 über umgebaute Fernbedienung CFF3100 + ESP32-C3 (ESPHome "tuerschloss").
+# Achtung: Aufsperren kann die Falle ziehen → die Tür springt evtl. auf. Darum sperrt die
+# Automatik nur auf, wenn jemand nachweislich direkt vor der Tür steht.
+
+- id: schloss_auto_zusperren
+  alias: 'Türschloss: automatisch zusperren, wenn jemand weggeht'
+  description: Sperrt ab, sobald Person 1 oder Person 2 mindestens 2 Minuten weg ist und die
+    Tür zu ist – auch wenn der andere daheim bleibt (innen lässt sich jederzeit aufsperren).
+    Solange jemand weg ist, wird nach jedem Schließen der Tür (1 Minute) wieder abgesperrt.
+  mode: restart
+  triggers:
+  - trigger: state
+    entity_id: device_tracker.HANDY_1
+    to: not_home
+    for: '00:02:00'
+    id: weg
+    variables:
+      wer: person_1
+  - trigger: state
+    entity_id: device_tracker.HANDY_2
+    to: not_home
+    for: '00:02:00'
+    id: weg
+    variables:
+      wer: person_2
+  - trigger: state
+    entity_id: binary_sensor.TUERKONTAKT
+    to: 'off'
+    for: '00:01:00'
+    id: tuer
+  conditions:
+  - condition: state
+    entity_id: input_boolean.auto_zusperren
+    state: 'on'
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: device_tracker.HANDY_1
+      state: not_home
+    - condition: state
+      entity_id: device_tracker.HANDY_2
+      state: not_home
+  actions:
+  - if:
+    - condition: state
+      entity_id: binary_sensor.TUERKONTAKT
+      state: 'on'
+    then:
+    - stop: Tür offen
+  # Steht jemand draußen (Türspion-Bewegung), erst absperren, wenn draußen 2 Minuten Ruhe ist
+  - wait_template: >-
+      {% set b = 'binary_sensor.TUERSPION_BEWEGUNG' %}
+      {{ is_state(b, 'off') and (now() - states[b].last_changed).total_seconds() >= 120 }}
+    timeout: '01:00:00'
+    continue_on_timeout: false
+  - condition: state
+    entity_id: binary_sensor.TUERKONTAKT
+    state: 'off'
+  - action: lock.lock
+    target:
+      entity_id: lock.turschloss_turschloss
+
+- id: schloss_auto_aufsperren
+  alias: 'Türschloss: automatisch aufsperren bei Heimkehr'
+  description: Wer nach mindestens 10 Minuten Abwesenheit heimkommt, bekommt 3 Minuten Zeit.
+    Meldet in dieser Zeit der Türspion Bewegung UND ist genau dieses Handy per Bluetooth
+    stark am ESP an der Tür, wird einmal aufgesperrt (die Tür springt dabei auf).
+  mode: queued
+  max: 2
+  triggers:
+  - trigger: state
+    entity_id: device_tracker.HANDY_1
+    from: not_home
+    to: home
+    variables:
+      wer: person_1
+      signal: sensor.turschloss_handy_person_1
+  - trigger: state
+    entity_id: device_tracker.HANDY_2
+    from: not_home
+    to: home
+    variables:
+      wer: person_2
+      signal: sensor.turschloss_handy_person_2
+  conditions:
+  - condition: state
+    entity_id: input_boolean.auto_aufsperren
+    state: 'on'
+  - condition: template
+    value_template: >-
+      {{ (now() - trigger.from_state.last_changed).total_seconds() >= 600 }}
+  actions:
+  - wait_template: >-
+      {% set bew = 'binary_sensor.TUERSPION_BEWEGUNG' %}
+      {% set bewegung = is_state(bew, 'on') or
+           (now() - states[bew].last_changed).total_seconds() < 60 %}
+      {{ bewegung and states(signal) | float(-200) >=
+         states('input_number.schloss_handy_schwelle') | float(-87) }}
+    timeout: '00:03:00'
+    continue_on_timeout: false
+  - condition: state
+    entity_id: binary_sensor.TUERKONTAKT
+    state: 'off'
+  - action: lock.unlock
+    target:
+      entity_id: lock.turschloss_turschloss
+
+- id: schloss_schnell_zusperren_weggehen
+  alias: 'Türschloss: sofort zusperren beim Weggehen'
+  description: Wurde die Tür in den letzten 3 Minuten zugemacht und entfernt sich danach ein
+    Handy von der Tür (Bluetooth-Signal fällt unter die Weggeh-Schwelle, etwa Richtung Lift),
+    wird sofort abgesperrt – man hört das Schloss noch beim Lift.
+  mode: single
+  triggers:
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_1
+    below: input_number.schloss_weggeh_schwelle
+    for: '00:00:08'   # Funklöcher bis ~7 s ignorieren (Handy in der Tasche wird oft kurz abgeschirmt)
+    variables:
+      wer: person_1
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_2
+    below: input_number.schloss_weggeh_schwelle
+    for: '00:00:08'   # Funklöcher bis ~7 s ignorieren (Handy in der Tasche wird oft kurz abgeschirmt)
+    variables:
+      wer: person_2
+  conditions:
+  # nur echte Messwerte: der Sensor muss vorher eine Zahl über der Schwelle gehabt haben
+  - condition: template
+    value_template: "{{ trigger.from_state is not none and trigger.from_state.state | is_number }}"
+  - condition: state
+    entity_id: input_boolean.auto_zusperren
+    state: 'on'
+  - condition: state
+    entity_id: binary_sensor.TUERKONTAKT
+    state: 'off'
+    for: '00:00:03'
+  # nur einmal pro Türschließen (sonst sperrt jedes Funkloch erneut und verschiebt die Umkehr-Zeit)
+  - condition: template
+    value_template: >-
+      {% set t = state_attr('automation.turschloss_sofort_zusperren_beim_weggehen', 'last_triggered') %}
+      {{ t is none or t < states.binary_sensor.TUERKONTAKT.last_changed }}
+  - condition: template
+    value_template: >-
+      {{ (now() - states.binary_sensor.TUERKONTAKT.last_changed).total_seconds() < 180 }}
+  actions:
+  - action: lock.lock
+    target:
+      entity_id: lock.turschloss_turschloss
+  # merken, wer gegangen ist – für "Etwas vergessen, zurück zur Tür"
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.schloss_weggegangen
+    data:
+      value: '{{ wer }}'
+
+- id: schloss_umkehren_vergessen
+  alias: 'Türschloss: aufsperren, wenn man umkehrt (etwas vergessen)'
+  description: Hat die Weggeh-Automatik gerade hinter jemandem abgesperrt und kommt genau diese
+    Person innerhalb von 5 Minuten zurück zur Tür (Handy wieder stark + Türspion-Bewegung),
+    wird einmal aufgesperrt.
+  mode: single
+  triggers:
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_1
+    above: input_number.schloss_handy_schwelle
+    variables:
+      wer: person_1
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_2
+    above: input_number.schloss_handy_schwelle
+    variables:
+      wer: person_2
+  - trigger: state
+    entity_id: binary_sensor.TUERSPION_BEWEGUNG
+    to: 'on'
+    variables:
+      wer: "{{ states('input_text.schloss_weggegangen') }}"
+  # ohne Türspion: Handy 3 s lang klar stark (direkt an der Tür) – der Türspion meldet oft spät
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_1
+    above: -83
+    for: '00:00:03'
+    variables:
+      wer: person_1
+      stark: true
+  - trigger: numeric_state
+    entity_id: sensor.turschloss_handy_person_2
+    above: -83
+    for: '00:00:03'
+    variables:
+      wer: person_2
+      stark: true
+  conditions:
+  - condition: state
+    entity_id: input_boolean.auto_aufsperren
+    state: 'on'
+  - condition: template
+    value_template: "{{ wer == states('input_text.schloss_weggegangen') and wer in ['person_1', 'person_2'] }}"
+  - condition: template
+    value_template: >-
+      {% set t = state_attr('automation.turschloss_sofort_zusperren_beim_weggehen', 'last_triggered') %}
+      {{ t is not none and (now() - t).total_seconds() < 300 }}
+  - condition: template
+    value_template: >-
+      {% set sig = 'sensor.turschloss_handy_' ~ wer %}
+      {% set b = 'binary_sensor.TUERSPION_BEWEGUNG' %}
+      {% set gesperrt = state_attr('automation.turschloss_sofort_zusperren_beim_weggehen', 'last_triggered') %}
+      {# Türspion muss NACH dem Zusperren neu Bewegung sehen – die Bewegung vom Weggehen zählt nicht #}
+      {{ (stark | default(false)) or
+         (states(sig) | float(-200) >= states('input_number.schloss_handy_schwelle') | float(-87)
+          and is_state(b, 'on') and states[b].last_changed > gesperrt) }}
+  - condition: state
+    entity_id: binary_sensor.TUERKONTAKT
+    state: 'off'
+  actions:
+  - action: input_text.set_value
+    target:
+      entity_id: input_text.schloss_weggegangen
+    data:
+      value: '-'
+  - action: lock.unlock
+    target:
+      entity_id: lock.turschloss_turschloss
+
+- id: schloss_absperren_fehlgeschlagen
+  alias: 'Türschloss: Meldung, wenn Absperren nicht klappt'
+  description: Nach dem Zusperr-Druck blitzt die grüne LED kurz. Erreicht die Fernbedienung das
+    Schloss nicht, blinkt sie danach rot-grün abwechselnd → einmal neu versuchen, sonst Meldung.
+  mode: single
+  triggers:
+  - trigger: state
+    entity_id: binary_sensor.turschloss_led_grun
+    to: 'on'
+  conditions:
+  - condition: template
+    value_template: "{{ (now() - states.binary_sensor.turschloss_led_rot.last_changed).total_seconds() > 5 }}"
+  actions:
+  - delay: '00:00:03'
+  # nur nach einem Zusperr-Druck (ESP meldet dann "verriegelt"), nicht beim Fehlerblinken nach Aufsperren
+  - condition: template
+    value_template: >-
+      {{ is_state('lock.turschloss_turschloss', 'locked') and
+         (now() - states.lock.turschloss_turschloss.last_reported).total_seconds() < 6 }}
+  - wait_for_trigger:
+    - trigger: state
+      entity_id: binary_sensor.turschloss_led_rot
+      to: 'on'
+    timeout: '00:00:12'
+  - condition: template
+    value_template: '{{ wait.trigger is not none }}'
+  # Fehlerblinken erkannt → einmal neu versuchen
+  - delay: '00:00:10'
+  - action: button.press
+    target:
+      entity_id: button.turschloss_verriegeln
+  - delay: '00:00:03'
+  - wait_for_trigger:
+    - trigger: state
+      entity_id: binary_sensor.turschloss_led_rot
+      to: 'on'
+    timeout: '00:00:12'
+  - condition: template
+    value_template: '{{ wait.trigger is not none }}'
+  - action: notify.mobile_app_HANDY_1
+    data:
+      title: Absperren fehlgeschlagen!
+      message: Die Fernbedienung erreicht das Schloss nicht (rot-grünes Blinken). Bitte in der ABUS-App prüfen.
