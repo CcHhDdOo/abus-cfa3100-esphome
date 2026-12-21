@@ -1,4 +1,7 @@
 # In configuration.yaml einfügen (oder in vorhandene Abschnitte übernehmen)
+# Absichtlich ohne "initial": sonst setzt jeder HA-Neustart die Werte zurück.
+# Nach dem Anlegen einmal einstellen, bewährt: von 20:00, bis 06:30, nach 5 min,
+# Aufsperren ab -87 dBm, Weggehen unter -89 dBm.
 automation schloss: !include automationen-schloss.yaml
 
 input_boolean:
@@ -17,12 +20,10 @@ input_datetime:
     name: Nachts zusperren ab
     has_date: false
     has_time: true
-    initial: '20:00'
   nacht_zusperren_bis:
     name: Nachts zusperren bis
     has_date: false
     has_time: true
-    initial: '08:00'
 
 input_number:
   # nachts: so lange muss die Tür zu sein, bevor abgesperrt wird
@@ -31,7 +32,6 @@ input_number:
     min: 1
     max: 30
     step: 1
-    initial: 2
     unit_of_measurement: min
     icon: mdi:timer-lock-outline
   # Handy fällt unter diesen Wert (8 s lang) → man geht weg → sofort zusperren
@@ -40,7 +40,6 @@ input_number:
     min: -100
     max: -60
     step: 1
-    initial: -89
     unit_of_measurement: dBm
     icon: mdi:walk
   # Handy mindestens so stark → steht an der Tür → aufsperren (Heimkehr / Umkehren)
@@ -49,11 +48,9 @@ input_number:
     min: -100
     max: -40
     step: 1
-    initial: -87
     unit_of_measurement: dBm
 
 input_text:
   # wer zuletzt weggegangen ist (person_1 / person_2 / -), für "etwas vergessen, umkehren"
   schloss_weggegangen:
     name: Türschloss zuletzt weggegangen
-    initial: '-'
