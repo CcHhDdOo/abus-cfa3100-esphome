@@ -202,6 +202,13 @@
     value_template: >-
       {% set t = state_attr('automation.turschloss_sofort_zusperren_beim_weggehen', 'last_triggered') %}
       {{ t is not none and (now() - t).total_seconds() < 300 }}
+  # das Handy muss nach dem Zusperren wirklich weg gewesen sein (≥ 15 s kein Signal) –
+  # sonst sperrt ein drinnen liegendes Handy mit schwankendem Signal (um die Schwellen) auf
+  - condition: template
+    value_template: >-
+      {% set weg = states('sensor.turschloss_' ~ wer ~ '_zuletzt_weg') | as_datetime %}
+      {% set t = state_attr('automation.turschloss_sofort_zusperren_beim_weggehen', 'last_triggered') %}
+      {{ weg is not none and t is not none and weg > t }}
   - condition: template
     value_template: >-
       {% set sig = 'sensor.turschloss_handy_' ~ wer %}

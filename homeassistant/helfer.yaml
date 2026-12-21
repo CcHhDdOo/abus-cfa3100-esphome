@@ -54,3 +54,26 @@ input_text:
   # wer zuletzt weggegangen ist (person_1 / person_2 / -), für "etwas vergessen, umkehren"
   schloss_weggegangen:
     name: Türschloss zuletzt weggegangen
+
+template:
+  # wann war welches Handy zuletzt wirklich weg (≥ 15 s gar kein Signal) – für "Umkehren"
+  - trigger:
+      - trigger: numeric_state
+        entity_id: sensor.turschloss_handy_person_1
+        below: -99
+        for: '00:00:15'
+    sensor:
+      - name: Türschloss person_1 zuletzt weg
+        unique_id: turschloss_person_1_zuletzt_weg
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+  - trigger:
+      - trigger: numeric_state
+        entity_id: sensor.turschloss_handy_person_2
+        below: -99
+        for: '00:00:15'
+    sensor:
+      - name: Türschloss person_2 zuletzt weg
+        unique_id: turschloss_person_2_zuletzt_weg
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"

@@ -12,6 +12,8 @@ die das Handy per Bluetooth an der Tür erkennen:
   Das Schloss sperrt dann nach ca. 8 s zu, man hört es noch im Gang.
 - **Zusperren, sobald eine Person weg ist,** auch wenn die andere daheim bleibt. Innen lässt sich jederzeit aufsperren.
 - **Umkehren, weil man etwas vergessen hat:** Wer innerhalb von 5 min zurück an die Tür kommt, dem wird wieder aufgesperrt.
+  Voraussetzung: Das Handy war nach dem Zusperren wirklich weg (mindestens 15 s gar kein Signal). Ein Handy, das drinnen weiter
+  weg liegt, schwankt oft um die Schwellen. Ohne diese Prüfung sperrte es nach einem Fehl-„Weggehen“ wieder auf.
 - **Aufsperren bei Heimkehr:** Voraussetzung sind mindestens 10 min Abwesenheit, Bewegung am Türspion und ein starkes Handy-Signal an der Tür.
 - **Nachts zusperren** (z. B. 20–8 Uhr) als Ersatz für die Auto-Verriegelung der ABUS-App. Die kennt keine
   offene Tür und sperrt dann den Riegel ins Leere. Hier wird erst abgesperrt, wenn die Tür einige Minuten zu ist
