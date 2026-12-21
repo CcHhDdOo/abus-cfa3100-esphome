@@ -26,6 +26,14 @@ input_datetime:
     has_time: true
 
 input_number:
+  # Heimkehr: Handy so stark → steht direkt vor der Tür → aufsperren (auch ohne Türspion), bewährt -80
+  schloss_heimkehr_schwelle:
+    name: Heimkehr ohne Türspion aufsperren ab
+    min: -100
+    max: -40
+    step: 1
+    unit_of_measurement: dBm
+    icon: mdi:home-import-outline
   # nachts: so lange muss die Tür zu sein, bevor abgesperrt wird
   nacht_zusperren_nach:
     name: Nachts zusperren nach Türschließen
@@ -77,3 +85,25 @@ template:
         unique_id: turschloss_person_2_zuletzt_weg
         device_class: timestamp
         state: "{{ now().isoformat() }}"
+  # seit wann person_1 weg ist (die last_changed des Trackers ändert sich bei jedem GPS-Punkt!)
+  - trigger:
+      - trigger: state
+        entity_id: device_tracker.HANDY_1
+        to: not_home
+        for: '00:02:00'
+    sensor:
+      - name: Türschloss person_1 weg seit
+        unique_id: turschloss_person_1_weg_seit
+        device_class: timestamp
+        state: "{{ (now() - timedelta(minutes=2)).isoformat() }}"
+  # seit wann person_2 weg ist (die last_changed des Trackers ändert sich bei jedem GPS-Punkt!)
+  - trigger:
+      - trigger: state
+        entity_id: device_tracker.HANDY_2
+        to: not_home
+        for: '00:02:00'
+    sensor:
+      - name: Türschloss person_2 weg seit
+        unique_id: turschloss_person_2_weg_seit
+        device_class: timestamp
+        state: "{{ (now() - timedelta(minutes=2)).isoformat() }}"

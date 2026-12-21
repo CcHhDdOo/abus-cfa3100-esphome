@@ -63,11 +63,10 @@
 
 - id: schloss_auto_aufsperren
   alias: 'Türschloss: automatisch aufsperren bei Heimkehr'
-  description: Wer nach mindestens 10 Minuten Abwesenheit heimkommt, bekommt 3 Minuten Zeit.
-    Meldet in dieser Zeit der Türspion Bewegung UND ist genau dieses Handy per Bluetooth
-    stark am ESP an der Tür, wird einmal aufgesperrt (die Tür springt dabei auf).
-  mode: queued
-  max: 2
+  description: Wer nach mindestens 10 Minuten Abwesenheit heimkommt (GPS-Zone), bekommt 15 Minuten
+    Zeit. Ist in dieser Zeit genau dieses Handy klar stark an der Tür (3 s über der Heimkehr-Schwelle)
+    oder stark genug UND der Türspion meldet Bewegung, wird einmal aufgesperrt.
+  mode: single
   triggers:
   - trigger: state
     entity_id: device_tracker.HANDY_1
@@ -89,19 +88,27 @@
     state: 'on'
   - condition: template
     value_template: >-
-      {{ (now() - trigger.from_state.last_changed).total_seconds() >= 600 }}
+      {% set weg = states('sensor.turschloss_' ~ wer ~ '_weg_seit') | as_datetime %}
+      {{ weg is not none and (now() - weg).total_seconds() >= 600 }}
   actions:
+  # GPS meldet "daheim" oft schon am Parkplatz → bis zu 15 min auf die Ankunft an der Tür warten
   - wait_template: >-
       {% set bew = 'binary_sensor.TUERSPION_BEWEGUNG' %}
       {% set bewegung = is_state(bew, 'on') or
            (now() - states[bew].last_changed).total_seconds() < 60 %}
-      {{ bewegung and states(signal) | float(-200) >=
-         states('input_number.schloss_handy_schwelle') | float(-87) }}
-    timeout: '00:03:00'
+      {% set sig = states(signal) | float(-200) %}
+      {{ sig >= states('input_number.schloss_heimkehr_schwelle') | float(-80)
+         or (bewegung and sig >= states('input_number.schloss_handy_schwelle') | float(-87)) }}
+    timeout: '00:15:00'
     continue_on_timeout: false
   - condition: state
     entity_id: binary_sensor.TUERKONTAKT
     state: 'off'
+  # nicht zweimal (die Tür springt beim Aufsperren evtl. auf)
+  - condition: template
+    value_template: >-
+      {{ not (is_state('lock.turschloss_turschloss', 'unlocked') and
+              (now() - states.lock.turschloss_turschloss.last_changed).total_seconds() < 900) }}
   - action: lock.unlock
     target:
       entity_id: lock.turschloss_turschloss
