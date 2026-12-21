@@ -267,3 +267,57 @@
     data:
       title: Absperren fehlgeschlagen!
       message: Die Fernbedienung erreicht das Schloss nicht (rot-grünes Blinken). Bitte in der ABUS-App prüfen.
+
+- id: schloss_nacht_zusperren
+  alias: 'Türschloss: nachts zusperren'
+  description: Ersetzt die ABUS-Auto-Verriegelung (die keine offene Tür kennt). Zu Beginn der
+    Nachtzeit und danach jedes Mal, wenn die Tür einige Minuten zu ist oder jemand per HA
+    aufgesperrt hat, wird abgesperrt – aber nie bei offener Tür.
+  mode: restart
+  triggers:
+  - trigger: time
+    at: input_datetime.nacht_zusperren_von
+  - trigger: state
+    entity_id: binary_sensor.TUERKONTAKT
+    to: 'off'
+  - trigger: state
+    entity_id: lock.turschloss_turschloss
+    to: unlocked
+  - trigger: state
+    entity_id: input_boolean.nacht_zusperren
+    to: 'on'
+  conditions:
+  - condition: state
+    entity_id: input_boolean.nacht_zusperren
+    state: 'on'
+  - condition: time
+    after: input_datetime.nacht_zusperren_von
+    before: input_datetime.nacht_zusperren_bis
+  actions:
+  # nach einem Aufsperren ab da zählen (sonst würde sofort wieder zugesperrt, bevor jemand die Tür öffnet)
+  - variables:
+      ab: "{{ now().isoformat() if trigger.platform == 'state' and trigger.entity_id == 'lock.turschloss_turschloss' else '' }}"
+  # Tür muss die eingestellte Zeit am Stück zu sein (wird sie geöffnet, startet alles neu)
+  - wait_template: >-
+      {% set n = states('input_number.nacht_zusperren_nach') | float(2) * 60 %}
+      {{ is_state('binary_sensor.TUERKONTAKT', 'off') and
+         (now() - states.binary_sensor.TUERKONTAKT.last_changed).total_seconds() >= n and
+         (ab == '' or (now() - as_datetime(ab)).total_seconds() >= n) }}
+    timeout: '12:00:00'
+    continue_on_timeout: false
+  - condition: state
+    entity_id: input_boolean.nacht_zusperren
+    state: 'on'
+  - condition: time
+    after: input_datetime.nacht_zusperren_von
+    before: input_datetime.nacht_zusperren_bis
+  - condition: state
+    entity_id: binary_sensor.TUERKONTAKT
+    state: 'off'
+  - condition: template
+    value_template: >-
+      {{ not is_state('lock.turschloss_turschloss', 'locked') or
+         (now() - states.lock.turschloss_turschloss.last_changed).total_seconds() > 1800 }}
+  - action: lock.lock
+    target:
+      entity_id: lock.turschloss_turschloss

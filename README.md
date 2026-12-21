@@ -13,6 +13,9 @@ die das Handy per Bluetooth an der Tür erkennen:
 - **Zusperren, sobald eine Person weg ist,** auch wenn die andere daheim bleibt. Innen lässt sich jederzeit aufsperren.
 - **Umkehren, weil man etwas vergessen hat:** Wer innerhalb von 5 min zurück an die Tür kommt, dem wird wieder aufgesperrt.
 - **Aufsperren bei Heimkehr:** Voraussetzung sind mindestens 10 min Abwesenheit, Bewegung am Türspion und ein starkes Handy-Signal an der Tür.
+- **Nachts zusperren** (z. B. 20–8 Uhr) als Ersatz für die Auto-Verriegelung der ABUS-App. Die kennt keine
+  offene Tür und sperrt dann den Riegel ins Leere. Hier wird erst abgesperrt, wenn die Tür einige Minuten zu ist
+  (einstellbar), zu Beginn der Nachtzeit und nach jedem Schließen bzw. Aufsperren per HA. In der ABUS-App die Auto-Verriegelung dann ausschalten.
 - **Nie zusperren, solange die Tür offen ist** (Türkontakt).
 - **Meldung nur, wenn das Absperren scheitert:** Die Fernbedienung blinkt dann rot-grün. Es gibt einen Wiederholversuch, danach eine Handy-Meldung.
 
@@ -134,7 +137,7 @@ nicht mehr zuverlässig beim Schloss an.
 |---|---|
 | `esphome/tuerschloss.yaml` | Firmware: Tasten, LED-Auswertung, Lock, BLE-Handy-Sensoren, Schalter für den BLE-Scan |
 | `homeassistant/helfer.yaml` | Schalter, Schwellen, Merker |
-| `homeassistant/automationen-schloss.yaml` | die fünf Automationen (Vorlage) |
+| `homeassistant/automationen-schloss.yaml` | die sechs Automationen (Vorlage) |
 
 Ohne Gewähr: Es geht um eine Haustür. Wer sich darauf verlässt, sollte immer einen Schlüssel dabeihaben.
 
