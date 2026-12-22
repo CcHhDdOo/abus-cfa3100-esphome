@@ -359,10 +359,6 @@
     event_data:
       domain: lock
     id: befehl
-  - trigger: state
-    entity_id: binary_sensor.turschloss_led_grun
-    to: 'on'
-    id: gruen
   conditions:
   - condition: template
     value_template: >-
@@ -382,6 +378,37 @@
       name: Türschloss
       entity_id: lock.turschloss_turschloss
       message: >-
-        {% if trigger.id == 'gruen' %}Fernbedienung bestätigt: verriegelt (grüne LED)
-        {% elif trigger.event.data.service == 'lock' %}Zusperren gesendet {{ '(' ~ wer | trim ~ ')' if wer | trim else '' }}
+        {% if trigger.event.data.service == 'lock' %}Zusperren gesendet {{ '(' ~ wer | trim ~ ')' if wer | trim else '' }}
         {% else %}Aufsperren gesendet {{ '(' ~ wer | trim ~ ')' if wer | trim else '' }}{% endif %}
+
+- id: schloss_status_abfragen
+  alias: 'Türschloss: Status regelmäßig abfragen'
+  description: Fragt das Schloss über die Fernbedienung ab (beide Tasten, nichts bewegt sich), damit
+    die Anzeige auch nach Sperren von Hand / Schlüssel / ABUS-App stimmt. Alle 30 Minuten und kurz
+    nach dem Öffnen der Tür – aber nie, während gerade ein Sperr-Befehl läuft.
+  mode: single
+  triggers:
+  - trigger: time_pattern
+    minutes: /30
+  - trigger: state
+    entity_id: binary_sensor.TUERKONTAKT
+    to: 'on'
+    for: '00:00:05'
+  - trigger: homeassistant
+    event: start
+  conditions:
+  # 2 min Ruhe nach jedem Sperr-Befehl und nach jedem Türschließen (da kommen gleich Sperr-Befehle)
+  - condition: template
+    value_template: >-
+      {% set v = state_attr('automation.turschloss_verlauf_schreiben', 'last_triggered') %}
+      {% set b = states('button.turschloss_verriegeln') | as_datetime %}
+      {% set e = states('button.turschloss_entriegeln_offnet_tur') | as_datetime %}
+      {% set t = states.binary_sensor.TUERKONTAKT %}
+      {{ (v is none or (now() - v).total_seconds() > 120) and
+         (b is none or (now() - b).total_seconds() > 120) and
+         (e is none or (now() - e).total_seconds() > 120) and
+         (t.state == 'on' or (now() - t.last_changed).total_seconds() > 300) }}
+  actions:
+  - action: button.press
+    target:
+      entity_id: button.turschloss_status_abfragen
