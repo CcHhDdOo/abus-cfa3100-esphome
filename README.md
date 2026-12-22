@@ -22,6 +22,7 @@ die das Handy per Bluetooth an der Tür erkennen:
   (einstellbar), zu Beginn der Nachtzeit und nach jedem Schließen bzw. Aufsperren per HA. In der ABUS-App die Auto-Verriegelung dann ausschalten.
 - **Nie zusperren, solange die Tür offen ist** (Türkontakt).
 - **Meldung nur, wenn das Absperren scheitert:** Die Fernbedienung blinkt dann rot-grün. Es gibt einen Wiederholversuch, danach eine Handy-Meldung.
+- **Eigener Verlauf am Schloss:** Jeder Zu-/Aufsperr-Befehl („automatisch“ oder „von Hand“), die Bestätigung durch die grüne LED und Fehlschläge stehen als Einträge im Logbuch des Schlosses. Dazu im Dashboard eine Logbuch-Karte mit Schloss und Türkontakt.
 
 > Status: läuft im Alltag (Testphase seit Dezember 2026). Schwellen und Zeiten sind auf eine Wohnung
 > mit Gang/Lift abgestimmt, bitte selbst nachmessen.
@@ -141,7 +142,7 @@ nicht mehr zuverlässig beim Schloss an.
 |---|---|
 | `esphome/tuerschloss.yaml` | Firmware: Tasten, LED-Auswertung, Lock, BLE-Handy-Sensoren, Schalter für den BLE-Scan |
 | `homeassistant/helfer.yaml` | Schalter, Schwellen, Merker |
-| `homeassistant/automationen-schloss.yaml` | die sechs Automationen (Vorlage) |
+| `homeassistant/automationen-schloss.yaml` | die sieben Automationen (Vorlage) |
 
 Ohne Gewähr: Es geht um eine Haustür. Wer sich darauf verlässt, sollte immer einen Schlüssel dabeihaben.
 

@@ -240,23 +240,29 @@
 
 - id: schloss_absperren_fehlgeschlagen
   alias: 'Türschloss: Meldung, wenn Absperren nicht klappt'
-  description: Nach dem Zusperr-Druck blitzt die grüne LED kurz. Erreicht die Fernbedienung das
+  description: Nach jedem Zusperr-Befehl blitzt die grüne LED kurz. Erreicht die Fernbedienung das
     Schloss nicht, blinkt sie danach rot-grün abwechselnd → einmal neu versuchen, sonst Meldung.
   mode: single
   triggers:
-  - trigger: state
-    entity_id: binary_sensor.turschloss_led_grun
-    to: 'on'
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: lock
+      service: lock
   conditions:
   - condition: template
-    value_template: "{{ (now() - states.binary_sensor.turschloss_led_rot.last_changed).total_seconds() > 5 }}"
-  actions:
-  - delay: '00:00:03'
-  # nur nach einem Zusperr-Druck (ESP meldet dann "verriegelt"), nicht beim Fehlerblinken nach Aufsperren
-  - condition: template
     value_template: >-
-      {{ is_state('lock.turschloss_turschloss', 'locked') and
-         (now() - states.lock.turschloss_turschloss.last_reported).total_seconds() < 6 }}
+      {% set e = trigger.event.data.service_data.entity_id | default([]) %}
+      {{ 'lock.turschloss_turschloss' in (e if e is list else [e]) }}
+  actions:
+  - wait_for_trigger:
+    - trigger: state
+      entity_id: binary_sensor.turschloss_led_grun
+      to: 'on'
+    timeout: '00:00:05'
+  - condition: template
+    value_template: '{{ wait.trigger is not none }}'
+  - delay: '00:00:03'
   - wait_for_trigger:
     - trigger: state
       entity_id: binary_sensor.turschloss_led_rot
@@ -277,6 +283,11 @@
     timeout: '00:00:12'
   - condition: template
     value_template: '{{ wait.trigger is not none }}'
+  - action: logbook.log
+    data:
+      name: Türschloss
+      entity_id: lock.turschloss_turschloss
+      message: Absperren FEHLGESCHLAGEN (rot-grünes Blinken, auch nach Wiederholung)
   - action: notify.mobile_app_HANDY_1
     data:
       title: Absperren fehlgeschlagen!
@@ -335,3 +346,42 @@
   - action: lock.lock
     target:
       entity_id: lock.turschloss_turschloss
+
+- id: schloss_verlauf
+  alias: 'Türschloss: Verlauf schreiben'
+  description: Schreibt jeden Zu-/Aufsperr-Befehl (egal von welcher Automation oder von Hand) und die
+    Rückmeldung der Fernbedienungs-LED als eigenen Eintrag in den Verlauf des Schlosses.
+  mode: queued
+  max: 10
+  triggers:
+  - trigger: event
+    event_type: call_service
+    event_data:
+      domain: lock
+    id: befehl
+  - trigger: state
+    entity_id: binary_sensor.turschloss_led_grun
+    to: 'on'
+    id: gruen
+  conditions:
+  - condition: template
+    value_template: >-
+      {% if trigger.id == 'befehl' %}
+        {% set e = trigger.event.data.service_data.entity_id | default([]) %}
+        {{ 'lock.turschloss_turschloss' in (e if e is list else [e]) }}
+      {% else %}{% set r = (now() - states.binary_sensor.turschloss_led_rot.last_changed).total_seconds() %}{{ r < 1 or r > 5 }}{% endif %}
+  actions:
+  - variables:
+      wer: >-
+        {% if trigger.id != 'befehl' %}{% set q = none %}
+        {% elif trigger.event.context.user_id %}von Hand
+        {% elif trigger.event.context.parent_id %}automatisch
+        {% else %}{% endif %}
+  - action: logbook.log
+    data:
+      name: Türschloss
+      entity_id: lock.turschloss_turschloss
+      message: >-
+        {% if trigger.id == 'gruen' %}Fernbedienung bestätigt: verriegelt (grüne LED)
+        {% elif trigger.event.data.service == 'lock' %}Zusperren gesendet {{ '(' ~ wer | trim ~ ')' if wer | trim else '' }}
+        {% else %}Aufsperren gesendet {{ '(' ~ wer | trim ~ ')' if wer | trim else '' }}{% endif %}
