@@ -62,6 +62,10 @@ globals:
   - id: gruen_min
     type: float
     initial_value: '9'
+  - {id: abfrage_laeuft, type: bool, initial_value: 'false'}
+  - {id: abfrage_start, type: uint32_t, initial_value: '0'}
+  - {id: antwort_rot, type: bool, initial_value: 'false'}
+  - {id: antwort_gruen, type: bool, initial_value: 'false'}
   - id: zustand
     type: int
     restore_value: true
@@ -119,7 +123,9 @@ sensor:
     update_interval: 20ms
     internal: true
     on_value:
-      - lambda: 'if (x < id(rot_min)) id(rot_min) = x;'
+      - lambda: |-
+          if (x < id(rot_min)) id(rot_min) = x;
+          if (id(abfrage_laeuft) && x < 1.65 && millis() - id(abfrage_start) > 2500) id(antwort_rot) = true;
   - platform: adc
     pin: GPIO1
     id: gruen_roh
@@ -127,7 +133,9 @@ sensor:
     update_interval: 20ms
     internal: true
     on_value:
-      - lambda: 'if (x < id(gruen_min)) id(gruen_min) = x;'
+      - lambda: |-
+          if (x < id(gruen_min)) id(gruen_min) = x;
+          if (id(abfrage_laeuft) && x < 1.0 && millis() - id(abfrage_start) > 2500) id(antwort_gruen) = true;
   - platform: template
     name: "LED rot Spannung"
     lambda: 'float m = id(rot_min); id(rot_min) = 9; return m;'
@@ -175,7 +183,8 @@ script:
     then:
       - delay: 400ms
       - lambda: |-
-          if (millis() - id(letzte_meldung) >= 8000) {
+          // Statusabfragen wertet druecken_status selbst aus
+          if (!id(abfrage_laeuft) && millis() - id(letzte_meldung) >= 8000) {
             id(letzte_meldung) = millis();
             if (id(gruen_gesehen)) { id(zustand) = 1; id(schloss).publish_state(lock::LOCK_STATE_LOCKED); }
             else if (id(rot_gesehen)) { id(zustand) = 2; id(schloss).publish_state(lock::LOCK_STATE_UNLOCKED); }
@@ -184,23 +193,41 @@ script:
   - id: druecken_verriegeln
     mode: single
     then:
+      - script.stop: druecken_status   # Sperr-Befehl geht vor
+      - output.turn_off: taste_verriegeln
+      - output.turn_off: taste_entriegeln
+      - lambda: 'id(abfrage_laeuft) = false;'
       - output.turn_on: taste_verriegeln
       - delay: !lambda return id(druckdauer).state;
       - output.turn_off: taste_verriegeln
   - id: druecken_entriegeln
     mode: single
     then:
+      - script.stop: druecken_status   # Sperr-Befehl geht vor
+      - output.turn_off: taste_verriegeln
+      - output.turn_off: taste_entriegeln
+      - lambda: 'id(abfrage_laeuft) = false;'
       - output.turn_on: taste_entriegeln
       - delay: !lambda return id(druckdauer).state;
       - output.turn_off: taste_entriegeln
+  # Statusabfrage: zuerst leuchten beide LEDs (bis ca. 2,3 s), danach nur die Antwort:
+  # grün = zugesperrt, rot = aufgesperrt. Beide oder keine = Fehler/Reichweite → Anzeige bleibt.
   - id: druecken_status
-    mode: single
+    mode: restart
     then:
+      - lambda: |-
+          id(antwort_rot) = false; id(antwort_gruen) = false;
+          id(abfrage_start) = millis(); id(abfrage_laeuft) = true;
       - output.turn_on: taste_verriegeln
       - output.turn_on: taste_entriegeln
       - delay: !lambda return id(druckdauer).state;
       - output.turn_off: taste_verriegeln
       - output.turn_off: taste_entriegeln
+      - delay: 9s
+      - lambda: |-
+          id(abfrage_laeuft) = false;
+          if (id(antwort_gruen) && !id(antwort_rot)) { id(zustand) = 1; id(schloss).publish_state(lock::LOCK_STATE_LOCKED); }
+          else if (id(antwort_rot) && !id(antwort_gruen)) { id(zustand) = 2; id(schloss).publish_state(lock::LOCK_STATE_UNLOCKED); }
 
 button:
   - platform: template

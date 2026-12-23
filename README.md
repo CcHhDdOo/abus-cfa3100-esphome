@@ -65,8 +65,9 @@ Kontakt welcher ist, und den Optokoppler-Emitter an die Masseseite.
 
 1. **Kurz drücken: 200 ms.** Die Fernbedienung ignoriert beim Entriegeln lange Drücke (≥ 500 ms)
    kommentarlos. Die Drückdauer lässt sich in HA einstellen (`number` „Tastendruck Dauer“).
-2. **Status abfragen = beide Tasten gleichzeitig.** Die Fernbedienung fragt dann das Schloss ab: grün heißt
-   verriegelt, rot heißt entriegelt. **Rot-grünes Wechselblinken** bedeutet, dass das Schloss nicht erreicht wurde (Reichweite!).
+2. **Status abfragen = beide Tasten gleichzeitig.** Zuerst leuchten dabei immer **beide** LEDs (bis ca. 2,3 s),
+   erst danach kommt die Antwort: nur grün heißt zugesperrt, nur rot heißt aufgesperrt. Die Firmware wertet
+   deshalb erst 2,5–9 s nach dem Tastendruck aus; bei beiden oder keiner LED (Fehler, Reichweite) bleibt die Anzeige, wie sie war.
 3. **LED-Übersprechen:** Blitzt die grüne LED, sinkt auch die Spannung an der roten kurz ab (auf ~1,85 V).
    Darum sammelt der ESP 400 ms lang, und grün hat Vorrang. Danach gilt eine 8-s-Sperre, damit das Fehlerblinken
    den Zustand nicht umwirft.
