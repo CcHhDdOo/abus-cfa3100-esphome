@@ -101,9 +101,8 @@
          or (bewegung and sig >= states('input_number.schloss_handy_schwelle') | float(-87)) }}
     timeout: '00:15:00'
     continue_on_timeout: false
-  - condition: state
-    entity_id: binary_sensor.TUERKONTAKT
-    state: 'off'
+  # Türkontakt hier bewusst nicht prüfen: Wer von draußen kommt, steht vor geschlossener Tür, und
+  # manche Kontakte verschlucken gelegentlich das "zu" (dann würde nie aufgesperrt).
   # nicht zweimal (die Tür springt beim Aufsperren evtl. auf)
   - condition: template
     value_template: >-
