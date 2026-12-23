@@ -91,19 +91,47 @@ template:
         entity_id: device_tracker.HANDY_1
         to: not_home
         for: '00:02:00'
+        id: weg
+      # wieder daheim: löschen, sonst gilt jeder spätere GPS-Aussetzer als lange Abwesenheit
+      - trigger: state
+        entity_id: device_tracker.HANDY_1
+        to: home
+        for: '00:01:00'
+      # Sicherheitsnetz (Neustart/Neuladen): alle 10 min nachsehen
+      - trigger: time_pattern
+        minutes: /10
+        id: pruefen
     sensor:
       - name: Türschloss person_1 weg seit
         unique_id: turschloss_person_1_weg_seit
         device_class: timestamp
-        state: "{{ (now() - timedelta(minutes=2)).isoformat() }}"
+        state: >-
+          {{ (now() - timedelta(minutes=2)).isoformat() if trigger.id == 'weg'
+             else this.state if trigger.id == 'pruefen' and this.state | as_datetime(none) is not none
+               and not is_state('device_tracker.HANDY_1', 'home')
+             else none }}
   # seit wann person_2 weg ist (die last_changed des Trackers ändert sich bei jedem GPS-Punkt!)
   - trigger:
       - trigger: state
         entity_id: device_tracker.HANDY_2
         to: not_home
         for: '00:02:00'
+        id: weg
+      # wieder daheim: löschen, sonst gilt jeder spätere GPS-Aussetzer als lange Abwesenheit
+      - trigger: state
+        entity_id: device_tracker.HANDY_2
+        to: home
+        for: '00:01:00'
+      # Sicherheitsnetz (Neustart/Neuladen): alle 10 min nachsehen
+      - trigger: time_pattern
+        minutes: /10
+        id: pruefen
     sensor:
       - name: Türschloss person_2 weg seit
         unique_id: turschloss_person_2_weg_seit
         device_class: timestamp
-        state: "{{ (now() - timedelta(minutes=2)).isoformat() }}"
+        state: >-
+          {{ (now() - timedelta(minutes=2)).isoformat() if trigger.id == 'weg'
+             else this.state if trigger.id == 'pruefen' and this.state | as_datetime(none) is not none
+               and not is_state('device_tracker.HANDY_2', 'home')
+             else none }}

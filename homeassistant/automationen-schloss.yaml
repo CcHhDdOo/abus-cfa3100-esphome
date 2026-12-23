@@ -86,10 +86,20 @@
   - condition: state
     entity_id: input_boolean.auto_aufsperren
     state: 'on'
+  # NIE nachts von allein aufsperren
+  - condition: not
+    conditions:
+    - condition: time
+      after: input_datetime.nacht_zusperren_von
+      before: input_datetime.nacht_zusperren_bis
   - condition: template
     value_template: >-
       {% set weg = states('sensor.turschloss_' ~ wer ~ '_weg_seit') | as_datetime %}
       {{ weg is not none and (now() - weg).total_seconds() >= 600 }}
+  # Wer heimkommt, ist beim GPS-Wechsel noch nicht an der Tür. Sieht das Schloss das Handy da schon,
+  # war es nie weg (kurzer GPS-Aussetzer daheim).
+  - condition: template
+    value_template: "{{ states(signal) | float(0) <= -99 }}"
   actions:
   # GPS meldet "daheim" oft schon am Parkplatz → bis zu 15 min auf die Ankunft an der Tür warten
   - wait_template: >-
@@ -101,6 +111,15 @@
          or (bewegung and sig >= states('input_number.schloss_handy_schwelle') | float(-87)) }}
     timeout: '00:15:00'
     continue_on_timeout: false
+  # nach der Wartezeit nochmals prüfen
+  - condition: not
+    conditions:
+    - condition: time
+      after: input_datetime.nacht_zusperren_von
+      before: input_datetime.nacht_zusperren_bis
+  - condition: state
+    entity_id: input_boolean.auto_aufsperren
+    state: 'on'
   # Türkontakt hier bewusst nicht prüfen: Wer von draußen kommt, steht vor geschlossener Tür, und
   # manche Kontakte verschlucken gelegentlich das "zu" (dann würde nie aufgesperrt).
   # nicht zweimal (die Tür springt beim Aufsperren evtl. auf)
@@ -202,6 +221,12 @@
   - condition: state
     entity_id: input_boolean.auto_aufsperren
     state: 'on'
+  # NIE nachts von allein aufsperren
+  - condition: not
+    conditions:
+    - condition: time
+      after: input_datetime.nacht_zusperren_von
+      before: input_datetime.nacht_zusperren_bis
   - condition: template
     value_template: "{{ wer == states('input_text.schloss_weggegangen') and wer in ['person_1', 'person_2'] }}"
   - condition: template
