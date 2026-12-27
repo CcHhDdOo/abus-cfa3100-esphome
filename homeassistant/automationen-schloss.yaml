@@ -63,10 +63,11 @@
 
 - id: schloss_auto_aufsperren
   alias: 'Türschloss: automatisch aufsperren bei Heimkehr'
-  description: Wer nach mindestens 10 Minuten Abwesenheit heimkommt (GPS-Zone), bekommt 15 Minuten
+  description: Wer nach mindestens 10 Minuten Abwesenheit heimkommt (GPS-Zone), bekommt 45 Minuten
     Zeit. Ist in dieser Zeit genau dieses Handy klar stark an der Tür (3 s über der Heimkehr-Schwelle)
     oder stark genug UND der Türspion meldet Bewegung, wird einmal aufgesperrt.
-  mode: single
+  mode: parallel   # beide Handys unabhängig voneinander
+  max: 2
   triggers:
   - trigger: state
     entity_id: device_tracker.HANDY_1
@@ -101,16 +102,25 @@
   - condition: template
     value_template: "{{ states(signal) | float(0) <= -99 }}"
   actions:
-  # GPS meldet "daheim" oft schon am Parkplatz → bis zu 15 min auf die Ankunft an der Tür warten
+  - variables:
+      start: "{{ now().isoformat() }}"
+  # GPS meldet "daheim" oft lange vorher (Auto ausräumen: 24 min) → bis zu 45 min auf die Ankunft an
+  # der Tür warten. Geht die Tür inzwischen auf, ist die Sache erledigt (nicht später von drinnen aufsperren).
   - wait_template: >-
       {% set bew = 'binary_sensor.TUERSPION_BEWEGUNG' %}
       {% set bewegung = is_state(bew, 'on') or
            (now() - states[bew].last_changed).total_seconds() < 60 %}
       {% set sig = states(signal) | float(-200) %}
-      {{ sig >= states('input_number.schloss_heimkehr_schwelle') | float(-80)
+      {% set tuer = states.binary_sensor.TUERKONTAKT %}
+      {{ (tuer.state == 'on' and tuer.last_changed > as_datetime(start))
+         or sig >= states('input_number.schloss_heimkehr_schwelle') | float(-80)
          or (bewegung and sig >= states('input_number.schloss_handy_schwelle') | float(-87)) }}
-    timeout: '00:15:00'
+    timeout: '00:45:00'
     continue_on_timeout: false
+  - condition: template
+    value_template: >-
+      {% set tuer = states.binary_sensor.TUERKONTAKT %}
+      {{ not (tuer.state == 'on' and tuer.last_changed > as_datetime(start)) }}
   # nach der Wartezeit nochmals prüfen
   - condition: not
     conditions:
